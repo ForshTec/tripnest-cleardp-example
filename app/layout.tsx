@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import Script from "next/script";
+import { ClearDPProvider } from "@/components/ClearDP";
+import { LanguageSwitch, PreferencesButton } from "@/components/PrivacyButtons";
 import { SignOut } from "@/components/SignOut";
 import { getUser } from "@/lib/session";
 import "./globals.css";
@@ -15,9 +17,13 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
+  // Read on the server so the key comes from the environment, not the bundle.
+  const apiBase = process.env.CLEARDP_API_BASE || "";
+  const propertyKey = process.env.CLEARDP_PUBLISHABLE_KEY || "";
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900">
+        <ClearDPProvider apiBase={apiBase} propertyKey={propertyKey}>
         <header className="border-b border-slate-200 bg-white">
           <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="text-lg font-extrabold tracking-tight">
@@ -29,6 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/support" className="text-sm text-slate-600 hover:text-slate-900">Support</Link>
             <Link href="/admin" className="text-sm text-slate-600 hover:text-slate-900">Admin</Link>
             <span className="ml-auto flex items-center gap-4">
+              <LanguageSwitch />
               {user ? (
                 <>
                   <span className="text-sm">Hi, {user.name.split(" ")[0]}</span>
@@ -46,11 +53,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="border-t border-slate-200 bg-white">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-4 text-sm text-slate-500">
             <span>TripNest: an example booking site</span>
+            <PreferencesButton className="font-medium text-slate-700 underline" />
             <Link href="/privacy" className="underline">Privacy</Link>
           </div>
         </footer>
         {/* First-party page-view tracker. */}
         <Script src="/tracker.js" strategy="afterInteractive" />
+        </ClearDPProvider>
       </body>
     </html>
   );

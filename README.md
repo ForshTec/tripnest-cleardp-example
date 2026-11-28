@@ -8,6 +8,7 @@ ClearDP feature, tagged `[ClearDP]` in its message and `cleardp/NN-…` as a git
 tag, so `git log --oneline` reads as the integration guide.
 
 ```sh
+cp .env.example .env.local   # add your ClearDP keys
 npm install
 npm run dev   # http://localhost:3000
 ```

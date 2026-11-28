@@ -1,0 +1,97 @@
+"use client";
+
+import Script from "next/script";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+
+// ClearDP Web SDK: loads the consent banner and shares the visitor's choices with React.
+//
+// The SDK is one script tag: ${apiBase}/sdk/cleardp.js. After it loads we call
+// ClearDP.init({ propertyKey, apiBase }) with the PUBLISHABLE key (pk_…).
+// It shows the notice + banner, records each choice, and keeps the current
+// state in getState(); on("change") fires whenever a choice changes.
+
+type Entry = { status: "GRANTED" | "DENIED" | "WITHDRAWN" | "EXPIRED"; stale: boolean };
+type SDK = {
+  init(o: { propertyKey: string; apiBase: string; language?: string }): {
+    ready(cb: () => void): void;
+    getState(): Record<string, Entry>;
+    on(e: "change", cb: (s: Record<string, Entry>) => void): () => void;
+  };
+  grant(keys: string[]): void;
+  withdraw(keys: string[]): void;
+  openPreferences(): void;
+  setLanguage(lang: string): Promise<void>;
+};
+declare global {
+  interface Window {
+    ClearDP?: SDK;
+  }
+}
+
+type Ctx = {
+  ready: boolean;
+  state: Record<string, Entry>;
+  granted: (purpose: string) => boolean;
+  grant: (purposes: string[]) => void;
+  withdraw: (purposes: string[]) => void;
+  openPreferences: () => void;
+  language: string;
+  setLanguage: (lang: string) => void;
+};
+const ConsentContext = createContext<Ctx | null>(null);
+const LANG_KEY = "tn_lang"; // the notice language this visitor picked
+
+export function useConsent(): Ctx {
+  const c = useContext(ConsentContext);
+  if (!c) throw new Error("useConsent must be used inside <ClearDPProvider>");
+  return c;
+}
+
+export function ClearDPProvider({ apiBase, propertyKey, children }: { apiBase: string; propertyKey: string; children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<Record<string, Entry>>({});
+  const [language, setLang] = useState("en");
+  const started = useRef(false);
+
+  const start = useCallback(() => {
+    const sdk = window.ClearDP;
+    if (!sdk || started.current || !propertyKey) return;
+    started.current = true;
+    const lang = localStorage.getItem(LANG_KEY) || "en";
+    setLang(lang);
+    const cdp = sdk.init({ propertyKey, apiBase, language: lang });
+    cdp.ready(() => {
+      setState({ ...cdp.getState() });
+      setReady(true);
+    });
+    cdp.on("change", (s) => setState({ ...s }));
+  }, [apiBase, propertyKey]);
+
+  // Client-side navigation: the script is already there, so start directly.
+  useEffect(() => {
+    if (window.ClearDP) start();
+  }, [start]);
+
+  const value: Ctx = {
+    ready,
+    state,
+    // A stale consent (the purpose's wording changed) counts as not granted until the visitor confirms again.
+    granted: (p) => state[p]?.status === "GRANTED" && !state[p]?.stale,
+    grant: (p) => window.ClearDP?.grant(p),
+    withdraw: (p) => window.ClearDP?.withdraw(p),
+    openPreferences: () => window.ClearDP?.openPreferences(),
+    language,
+    setLanguage: (l) => {
+      setLang(l);
+      localStorage.setItem(LANG_KEY, l);
+      void window.ClearDP?.setLanguage(l); // banner and preferences switch without a reload
+    },
+  };
+
+  return (
+    <ConsentContext value={value}>
+      {children}
+      <Script src={`${apiBase}/sdk/cleardp.js`} strategy="afterInteractive" onReady={start} />
+    </ConsentContext>
+  );
+}

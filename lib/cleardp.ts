@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, timingSafeEqual } from "crypto";
 
 // Server-side ClearDP client. Uses the SECRET key (sk_…), so it only runs on the
 // server. Every call is a plain fetch to the ClearDP REST API (/v1/…).
@@ -123,4 +124,20 @@ export async function listRightsRequests(userId: string): Promise<RightsRequest[
   if (res.status === 404) return [];
   if (!res.ok) await fail(res, "rights list");
   return (await res.json()).items;
+}
+
+/**
+ * Verify a webhook: X-ClearDP-Signature is "t=<unix_ms>,v1=<hex>", where hex is
+ * HMAC-SHA256(secret, t + "." + rawBody). Use the RAW body (before JSON.parse)
+ * and refuse anything older than 5 minutes (replay).
+ */
+export function verifyWebhook(rawBody: string, header: string | null): boolean {
+  const secret = process.env.CLEARDP_WEBHOOK_SECRET;
+  if (!secret || !header) return false;
+  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=") as [string, string]));
+  const t = Number(parts.t);
+  if (!t || Math.abs(Date.now() - t) > 5 * 60 * 1000) return false;
+  const want = Buffer.from(createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex"));
+  const got = Buffer.from(parts.v1 || "");
+  return want.length === got.length && timingSafeEqual(want, got);
 }

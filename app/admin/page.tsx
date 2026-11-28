@@ -76,6 +76,34 @@ export default async function AdminPage() {
         </section>
       </div>
       <section className={card}>
+        <h2 className="font-bold">Erasure log</h2>
+        <p className="text-xs text-slate-500">What we deleted when ClearDP sent <code>erasure.requested</code> or <code>principal.erased</code>.</p>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {d.erasures.length ? d.erasures.slice(0, 15).map((e) => (
+            <li key={e.id} className="py-2">
+              <div className="flex flex-wrap justify-between gap-2">
+                <span><b>{e.who}</b> <span className="text-slate-500">· {e.reason}{e.purposes.length ? ` (${e.purposes.join(", ")})` : ""}</span></span>
+                <span className="text-xs text-slate-400">{new Date(e.at).toLocaleString("en-IN")}</span>
+              </div>
+              <div className="text-slate-600">Deleted: {e.removed.join("; ")}</div>
+            </li>
+          )) : <li className="py-2 text-slate-500">Nothing erased yet.</li>}
+        </ul>
+      </section>
+
+      <section className={card}>
+        <h2 className="font-bold">ClearDP events (webhook)</h2>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {d.events.length ? d.events.slice(0, 25).map((e) => (
+            <li key={e.id} className="flex flex-wrap justify-between gap-2 py-2">
+              <span><code className="font-semibold">{e.type}</code> <span className="text-slate-500">{e.summary}</span></span>
+              <span className="text-xs text-slate-400">{new Date(e.at).toLocaleString("en-IN")}</span>
+            </li>
+          )) : <li className="py-2 text-slate-500">No events yet. Add the webhook endpoint in the ClearDP console.</li>}
+        </ul>
+      </section>
+
+      <section className={card}>
         <h2 className="font-bold">Support tickets</h2>
         <ul className="mt-3 divide-y divide-slate-100 text-sm">
           {d.tickets.length ? d.tickets.slice(-20).reverse().map((t) => (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PortalButton, PreferencesButton } from "@/components/PrivacyButtons";
-import { getPrincipal, type StateEntry } from "@/lib/cleardp";
+import { getPrincipal, type Principal, type StateEntry } from "@/lib/cleardp";
 import { PURPOSES, PURPOSE_KEYS } from "@/lib/purposes";
 import { getUser } from "@/lib/session";
 
@@ -16,10 +16,13 @@ const badge: Record<string, string> = {
 export default async function PrivacyPage() {
   const user = await getUser();
   let state: StateEntry[] = [];
+  let principal: Principal | null = null;
   let error = "";
   if (user) {
     try {
-      state = (await getPrincipal(user.id))?.state ?? [];
+      const p = await getPrincipal(user.id);
+      state = p?.state ?? [];
+      principal = p?.principal ?? null;
     } catch {
       error = "ClearDP is unreachable right now.";
     }
@@ -65,6 +68,11 @@ export default async function PrivacyPage() {
               })}
             </tbody>
           </table>
+        )}
+        {principal?.isChild && (
+          <p className={`mt-3 rounded-lg p-3 text-sm ${principal.guardianVerified ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+            Under 18: {principal.guardianVerified ? "a parent or guardian is verified." : <>a parent or guardian has not confirmed yet. <Link href="/guardian?next=/privacy" className="font-semibold underline">Ask them to confirm</Link>.</>}
+          </p>
         )}
       </section>
 

@@ -141,3 +141,31 @@ export function verifyWebhook(rawBody: string, header: string | null): boolean {
   const got = Buffer.from(parts.v1 || "");
   return want.length === got.length && timingSafeEqual(want, got);
 }
+
+// ---- Children (under 18): a guardian must be verified before any consent ----
+
+/**
+ * Start verifying a child's parent or guardian. The answer's start.action is
+ * REDIRECT (send the guardian to start.redirectUrl, e.g. DigiLocker) or COLLECT
+ * (show the guardian a form, then call verifyGuardian). Until a guardian is
+ * verified ClearDP refuses the child's "yes" to anything; "no" always works.
+ * MANUAL_DECLARATION must be switched on by an Admin in the ClearDP console.
+ */
+export async function startGuardianLink(childId: string, guardianEmail: string, method = "MANUAL_DECLARATION") {
+  const res = await call("/v1/guardian-links", {
+    method: "POST",
+    body: JSON.stringify({ child: { externalId: childId, isChild: true }, guardianContact: { email: guardianEmail }, verificationMethod: method }),
+  });
+  if (!res.ok) await fail(res, "guardian link");
+  return res.json() as Promise<{ id: string; status: string; start: { action: "REDIRECT" | "COLLECT"; redirectUrl?: string } }>;
+}
+
+/** COLLECT step for a manual declaration: the guardian ticks the box and types their name. */
+export async function verifyGuardian(linkId: string, guardianName: string) {
+  const res = await call(`/v1/guardian-links/${encodeURIComponent(linkId)}/verify`, {
+    method: "POST",
+    body: JSON.stringify({ declaration: { accepted: true, guardianName } }),
+  });
+  if (!res.ok) await fail(res, "guardian verify");
+  return res.json() as Promise<{ status: string }>;
+}

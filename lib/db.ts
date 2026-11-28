@@ -13,6 +13,9 @@ export type User = {
   // ClearDP's id for this person (prn_…). Erasure webhooks name only this id,
   // so we remember it (see app/api/cleardp/token and the webhook handler).
   principalId?: string;
+  // Under 18 at sign-up: a parent or guardian must be verified before any consent.
+  isChild?: boolean;
+  guardianEmail?: string;
 };
 
 export type Booking = {

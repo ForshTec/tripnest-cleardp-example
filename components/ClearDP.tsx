@@ -13,10 +13,21 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 // Signed-in users: init also gets principal { externalId, portalToken }. The SDK
 // then links this browser to the account, so choices made before sign-in belong
 // to the user and later choices follow them to other devices.
+//
+// Children: init also gets isChild: true and guardianUrl. The banner then never
+// offers purposes not allowed for children, and keeps the rest locked until a
+// guardian is verified (it links the child to guardianUrl).
 
 type Entry = { status: "GRANTED" | "DENIED" | "WITHDRAWN" | "EXPIRED"; stale: boolean };
 type SDK = {
-  init(o: { propertyKey: string; apiBase: string; language?: string; principal?: { externalId: string; portalToken: string } }): {
+  init(o: {
+    propertyKey: string;
+    apiBase: string;
+    language?: string;
+    principal?: { externalId: string; portalToken: string };
+    isChild?: boolean;
+    guardianUrl?: string;
+  }): {
     ready(cb: () => void): void;
     getState(): Record<string, Entry>;
     on(e: "change", cb: (s: Record<string, Entry>) => void): () => void;
@@ -56,11 +67,13 @@ export function ClearDPProvider({
   apiBase,
   propertyKey,
   signedIn,
+  isChild = false,
   children,
 }: {
   apiBase: string;
   propertyKey: string;
   signedIn: boolean;
+  isChild?: boolean;
   children: React.ReactNode;
 }) {
   const [ready, setReady] = useState(false);
@@ -80,7 +93,13 @@ export function ClearDPProvider({
       const res = await fetch("/api/cleardp/token", { cache: "no-store" });
       if (res.ok) principal = await res.json();
     }
-    const cdp = sdk.init({ propertyKey, apiBase, language: lang, principal });
+    const cdp = sdk.init({
+      propertyKey,
+      apiBase,
+      language: lang,
+      principal,
+      ...(isChild ? { isChild: true, guardianUrl: "/guardian" } : {}),
+    });
     cdp.ready(() => {
       setState({ ...cdp.getState() });
       setReady(true);
@@ -93,7 +112,7 @@ export function ClearDPProvider({
         location.reload();
       }
     });
-  }, [apiBase, propertyKey, signedIn]);
+  }, [apiBase, propertyKey, signedIn, isChild]);
 
   // Client-side navigation: the script is already there, so start directly.
   useEffect(() => {

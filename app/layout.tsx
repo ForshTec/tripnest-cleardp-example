@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ClearDPProvider } from "@/components/ClearDP";
 import { LanguageSwitch, PreferencesButton } from "@/components/PrivacyButtons";
 import { SignOut } from "@/components/SignOut";
+import { read } from "@/lib/db";
 import { getUser } from "@/lib/session";
 import "./globals.css";
 
@@ -22,13 +23,14 @@ const analyticsTag = `<script type="text/plain" data-cleardp-purpose="analytics"
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
+  const isChild = user ? (await read()).users.find((u) => u.id === user.id)?.isChild === true : false;
   // Read on the server so the key comes from the environment, not the bundle.
   const apiBase = process.env.CLEARDP_API_BASE || "";
   const propertyKey = process.env.CLEARDP_PUBLISHABLE_KEY || "";
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900">
-        <ClearDPProvider apiBase={apiBase} propertyKey={propertyKey} signedIn={!!user}>
+        <ClearDPProvider apiBase={apiBase} propertyKey={propertyKey} signedIn={!!user} isChild={isChild}>
         <header className="border-b border-slate-200 bg-white">
           <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="text-lg font-extrabold tracking-tight">

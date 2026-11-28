@@ -85,3 +85,42 @@ export async function getArtifact(id: string): Promise<Artifact | null> {
   if (!res.ok) await fail(res, "artifact fetch");
   return res.json();
 }
+
+// ---- Rights requests that reach you outside the ClearDP portal -------------
+
+export type RightsType = "ACCESS" | "CORRECTION" | "ERASURE" | "NOMINATION";
+export type RightsRequest = {
+  id: string;
+  type: RightsType;
+  status: "NEW" | "VERIFYING" | "IN_PROGRESS" | "COMPLETED" | "REJECTED";
+  details: Record<string, unknown>;
+  dueAt: string;
+  resolutionNote?: string | null;
+  overdue: boolean;
+  createdAt: string;
+};
+
+/**
+ * Log a request someone made to your support team (email, phone, chat).
+ * ClearDP treats it like one filed in its portal: same deadlines, the
+ * person is acknowledged, and your privacy team works it in the console.
+ * details: CORRECTION needs { description }; NOMINATION needs
+ * { nomineeName, nomineeContact } (+ optional relationship); ERASURE takes an
+ * optional { reason }; ACCESS takes none.
+ */
+export async function logRightsRequest(userId: string, type: RightsType, details: Record<string, string>): Promise<RightsRequest> {
+  const res = await call("/v1/rights-requests", {
+    method: "POST",
+    body: JSON.stringify({ externalId: userId, type, channel: "SUPPORT", details }),
+  });
+  if (!res.ok) await fail(res, "rights request");
+  return res.json();
+}
+
+/** The person's rights requests, newest first, with their live status. */
+export async function listRightsRequests(userId: string): Promise<RightsRequest[]> {
+  const res = await call(`/v1/principals/${encodeURIComponent("ext:" + userId)}/rights-requests?limit=20`);
+  if (res.status === 404) return [];
+  if (!res.ok) await fail(res, "rights list");
+  return (await res.json()).items;
+}

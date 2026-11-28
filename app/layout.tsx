@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900">
-        <ClearDPProvider apiBase={apiBase} propertyKey={propertyKey}>
+        <ClearDPProvider apiBase={apiBase} propertyKey={propertyKey} signedIn={!!user}>
         <header className="border-b border-slate-200 bg-white">
           <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="text-lg font-extrabold tracking-tight">

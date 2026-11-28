@@ -22,6 +22,7 @@ export function LoginForm({ next }: { next: string }) {
       setBusy(false);
       return;
     }
+    // Full reload so the ClearDP SDK starts again, now linked to this account.
     window.location.assign(next);
   }
 

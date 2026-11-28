@@ -1,0 +1,53 @@
+import "server-only";
+
+// Server-side ClearDP client. Uses the SECRET key (sk_…), so it only runs on the
+// server. Every call is a plain fetch to the ClearDP REST API (/v1/…).
+
+export type ConsentStatus = "GRANTED" | "DENIED" | "WITHDRAWN" | "EXPIRED";
+export type StateEntry = {
+  purposeKey: string;
+  purposeVersion?: number;
+  status: ConsentStatus;
+  stale: boolean;
+  updatedAt: string;
+  lastArtifactId?: string; // the receipt of the latest choice
+};
+export type Principal = { id: string; externalId?: string | null; isChild: boolean; guardianVerified: boolean };
+
+const base = () => (process.env.CLEARDP_API_BASE || "").replace(/\/$/, "");
+
+export async function call(path: string, init?: RequestInit) {
+  const key = process.env.CLEARDP_SECRET_KEY;
+  if (!key) throw new Error("CLEARDP_SECRET_KEY is not set");
+  return fetch(base() + path, {
+    ...init,
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...init?.headers },
+  });
+}
+
+export async function fail(res: Response, what: string): Promise<never> {
+  throw new Error(`ClearDP ${what} failed: ${res.status} ${await res.text()}`);
+}
+
+/**
+ * A person and their current consents, by YOUR user id (ClearDP calls it the
+ * externalId; the reference is "ext:<id>"). null if ClearDP has never seen them.
+ */
+export async function getPrincipal(userId: string): Promise<{ principal: Principal; state: StateEntry[] } | null> {
+  const res = await call(`/v1/principals/${encodeURIComponent("ext:" + userId)}/consents`);
+  if (res.status === 404 || res.status === 204) return null;
+  if (!res.ok) await fail(res, "consent lookup");
+  return res.json();
+}
+
+/**
+ * A one-time link into the ClearDP privacy portal for this user. Its `token` is
+ * also the "portal token" the browser SDK needs to act for a signed-in user.
+ * Tokens live 30–900 seconds: mint a fresh one per page load.
+ */
+export async function mintPortalLink(userId: string): Promise<{ url: string; token: string }> {
+  const res = await call("/v1/portal-links", { method: "POST", body: JSON.stringify({ externalId: userId, ttlSec: 900 }) });
+  if (!res.ok) await fail(res, "portal link");
+  return res.json();
+}

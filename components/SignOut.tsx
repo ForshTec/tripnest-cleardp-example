@@ -5,6 +5,7 @@ export function SignOut() {
     <button
       onClick={async () => {
         await fetch("/api/session", { method: "DELETE" });
+        // Full reload so the ClearDP SDK restarts as an anonymous visitor.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = "/";
       }}

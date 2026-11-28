@@ -9,13 +9,18 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 // ClearDP.init({ propertyKey, apiBase }) with the PUBLISHABLE key (pk_…).
 // It shows the notice + banner, records each choice, and keeps the current
 // state in getState(); on("change") fires whenever a choice changes.
+//
+// Signed-in users: init also gets principal { externalId, portalToken }. The SDK
+// then links this browser to the account, so choices made before sign-in belong
+// to the user and later choices follow them to other devices.
 
 type Entry = { status: "GRANTED" | "DENIED" | "WITHDRAWN" | "EXPIRED"; stale: boolean };
 type SDK = {
-  init(o: { propertyKey: string; apiBase: string; language?: string }): {
+  init(o: { propertyKey: string; apiBase: string; language?: string; principal?: { externalId: string; portalToken: string } }): {
     ready(cb: () => void): void;
     getState(): Record<string, Entry>;
     on(e: "change", cb: (s: Record<string, Entry>) => void): () => void;
+    on(e: "error", cb: (p: { type?: string }) => void): () => void;
   };
   grant(keys: string[]): void;
   withdraw(keys: string[]): void;
@@ -47,29 +52,52 @@ export function useConsent(): Ctx {
   return c;
 }
 
-export function ClearDPProvider({ apiBase, propertyKey, children }: { apiBase: string; propertyKey: string; children: React.ReactNode }) {
+export function ClearDPProvider({
+  apiBase,
+  propertyKey,
+  signedIn,
+  children,
+}: {
+  apiBase: string;
+  propertyKey: string;
+  signedIn: boolean;
+  children: React.ReactNode;
+}) {
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<Record<string, Entry>>({});
   const [language, setLang] = useState("en");
   const started = useRef(false);
 
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     const sdk = window.ClearDP;
     if (!sdk || started.current || !propertyKey) return;
     started.current = true;
     const lang = localStorage.getItem(LANG_KEY) || "en";
     setLang(lang);
-    const cdp = sdk.init({ propertyKey, apiBase, language: lang });
+    // Signed in: get a fresh portal token from our server (secret key stays there).
+    let principal: { externalId: string; portalToken: string } | undefined;
+    if (signedIn) {
+      const res = await fetch("/api/cleardp/token", { cache: "no-store" });
+      if (res.ok) principal = await res.json();
+    }
+    const cdp = sdk.init({ propertyKey, apiBase, language: lang, principal });
     cdp.ready(() => {
       setState({ ...cdp.getState() });
       setReady(true);
     });
     cdp.on("change", (s) => setState({ ...s }));
-  }, [apiBase, propertyKey]);
+    // An expired portal token (the tab stayed open past its lifetime): reload once for a new one.
+    cdp.on("error", (p) => {
+      if (p.type?.includes("portal_token") && !sessionStorage.getItem("tn_reloaded")) {
+        sessionStorage.setItem("tn_reloaded", "1");
+        location.reload();
+      }
+    });
+  }, [apiBase, propertyKey, signedIn]);
 
   // Client-side navigation: the script is already there, so start directly.
   useEffect(() => {
-    if (window.ClearDP) start();
+    if (window.ClearDP) void start();
   }, [start]);
 
   const value: Ctx = {
@@ -91,7 +119,7 @@ export function ClearDPProvider({ apiBase, propertyKey, children }: { apiBase: s
   return (
     <ConsentContext value={value}>
       {children}
-      <Script src={`${apiBase}/sdk/cleardp.js`} strategy="afterInteractive" onReady={start} />
+      <Script src={`${apiBase}/sdk/cleardp.js`} strategy="afterInteractive" onReady={() => void start()} />
     </ConsentContext>
   );
 }

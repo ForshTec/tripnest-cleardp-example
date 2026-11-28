@@ -1,3 +1,4 @@
+import { hasConsent } from "@/lib/cleardp";
 import { read } from "@/lib/db";
 import { getTrip, inr } from "@/lib/trips";
 
@@ -17,7 +18,9 @@ export default async function AdminPage() {
     .slice(0, 6);
   const revenue = d.bookings.reduce((s, b) => s + b.total, 0);
   const byTrip = Object.entries(d.bookings.reduce<Record<string, number>>((m, b) => ((m[b.tripId] = (m[b.tripId] || 0) + 1), m), {}));
-  const audience = d.users.filter((u) => u.offers);
+  // Who may get offer emails: asked of ClearDP NOW, not read from a stored flag.
+  const checks = await Promise.all(d.users.map(async (u) => ({ u, ok: await hasConsent(u.id, "marketing").catch(() => false) })));
+  const audience = checks.filter((c) => c.ok).map((c) => c.u);
 
   const card = "rounded-2xl border border-slate-200 bg-white p-5";
   return (
@@ -66,6 +69,7 @@ export default async function AdminPage() {
         </section>
         <section className={card}>
           <h2 className="font-bold">Offer email audience</h2>
+          <p className="text-xs text-slate-500">Checked live with ClearDP (purpose <code>marketing</code>).</p>
           <ul className="mt-3 space-y-1 text-sm">
             {audience.length ? audience.map((u) => <li key={u.id}>{u.name} <span className="text-slate-400">({u.email})</span></li>) : <li className="text-slate-500">Nobody has subscribed.</li>}
           </ul>

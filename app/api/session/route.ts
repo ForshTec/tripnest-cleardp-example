@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   }
   const user = { id: userIdFor(email), name: name.trim(), email: email.trim().toLowerCase() };
   await update((d) => {
-    if (!d.users.some((u) => u.id === user.id)) d.users.push({ ...user, createdAt: new Date().toISOString(), offers: false });
+    if (!d.users.some((u) => u.id === user.id)) d.users.push({ ...user, createdAt: new Date().toISOString() });
   });
   await setUser(user);
   return NextResponse.json({ ok: true });

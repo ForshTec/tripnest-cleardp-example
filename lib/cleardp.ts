@@ -51,3 +51,12 @@ export async function mintPortalLink(userId: string): Promise<{ url: string; tok
   if (!res.ok) await fail(res, "portal link");
   return res.json();
 }
+
+/**
+ * Check consent at the moment you use the data, on the server, never from a
+ * flag you stored earlier: the person may have withdrawn since.
+ */
+export async function hasConsent(userId: string, purpose: string): Promise<boolean> {
+  const entry = (await getPrincipal(userId))?.state.find((s) => s.purposeKey === purpose);
+  return entry?.status === "GRANTED" && !entry.stale;
+}

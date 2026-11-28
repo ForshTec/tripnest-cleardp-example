@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { inr, type Trip } from "@/lib/trips";
+import { Gate, useConsent } from "./ClearDP";
 
 export function BookingForm({ trip }: { trip: Trip }) {
   const router = useRouter();
+  const { grant } = useConsent();
   const [travellers, setTravellers] = useState(1);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -26,7 +28,7 @@ export function BookingForm({ trip }: { trip: Trip }) {
       setBusy(false);
       return;
     }
-    router.push(`/my-trips?booked=${body.booking.id}`);
+    router.push(`/my-trips?booked=${body.booking.id}${body.loyaltyDropped ? "&loyalty=dropped" : ""}`);
   }
 
   const field = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm";
@@ -56,10 +58,26 @@ export function BookingForm({ trip }: { trip: Trip }) {
           <input name="emergencyContact" required pattern="[0-9+ ]{8,15}" className={field} />
         </label>
       </div>
-      <label className="block text-sm font-medium">
-        Airline / hotel loyalty number (optional, to earn points)
-        <input name="loyaltyNumber" className={field} placeholder="e.g. AI-12345678" />
-      </label>
+      {/* Shown only with "partner_sharing" consent; the server checks again. */}
+      <div className="rounded-xl bg-slate-50 p-4">
+        <span className="text-sm font-semibold">Earn airline &amp; hotel points</span>
+        <Gate
+          purpose="partner_sharing"
+          fallback={
+            <div className="mt-2 text-sm text-slate-600">
+              We only send your loyalty number to partners if you allow it.
+              <button type="button" onClick={() => grant(["partner_sharing"])} className="ml-2 font-semibold text-amber-700 underline">
+                Allow partner sharing
+              </button>
+            </div>
+          }
+        >
+          <label className="mt-2 block text-sm">
+            Loyalty number (shared with the airline/hotel)
+            <input name="loyaltyNumber" className={field} placeholder="e.g. AI-12345678" />
+          </label>
+        </Gate>
+      </div>
       <div className="flex items-center justify-between border-t border-slate-200 pt-4">
         <span className="text-sm text-slate-600">
           Total <b className="text-lg text-slate-900">{inr(trip.price * travellers)}</b>

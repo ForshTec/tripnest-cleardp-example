@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { TRIPS, inr } from "@/lib/trips";
 import { Gate, useConsent } from "./ClearDP";
 
@@ -103,59 +103,23 @@ export function Recommendations() {
   );
 }
 
-// Early-bird offer emails: a simple subscribe/unsubscribe stored on the account.
+// Early-bird offer emails = the "marketing" purpose. Subscribing grants it and
+// unsubscribing withdraws it, straight from your own UI (no banner needed).
 export function OffersOptIn() {
-  const [state, setState] = useState<"unknown" | "on" | "off" | "signed-out">(
-    "unknown",
-  );
-  useEffect(() => {
-    fetch("/api/offers").then(async (r) =>
-      setState(
-        r.status === 401
-          ? "signed-out"
-          : (await r.json()).offers
-            ? "on"
-            : "off",
-      ),
-    );
-  }, []);
-  async function set(on: boolean) {
-    const r = await fetch("/api/offers", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ offers: on }),
-    });
-    if (r.ok) setState(on ? "on" : "off");
-  }
+  const { ready, granted, grant, withdraw } = useConsent();
+  if (!ready) return null;
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6">
       <h2 className="text-lg font-bold">Early-bird offsite offers</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        Hear about new destinations and early-bird prices first.
-      </p>
-      {state === "signed-out" && (
-        <p className="mt-3 text-sm">
-          <Link href="/login" className="underline">
-            Sign in
-          </Link>{" "}
-          to subscribe.
+      <p className="mt-1 text-sm text-slate-600">Hear about new destinations and early-bird prices first.</p>
+      {granted("marketing") ? (
+        <p className="mt-3 text-sm text-emerald-700">
+          Subscribed. <button onClick={() => withdraw(["marketing"])} className="underline">Unsubscribe</button>
         </p>
-      )}
-      {state === "off" && (
-        <button
-          onClick={() => set(true)}
-          className="mt-3 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white"
-        >
+      ) : (
+        <button onClick={() => grant(["marketing"])} className="mt-3 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white">
           Subscribe to offers
         </button>
-      )}
-      {state === "on" && (
-        <p className="mt-3 text-sm text-emerald-700">
-          Subscribed.{" "}
-          <button onClick={() => set(false)} className="underline">
-            Unsubscribe
-          </button>
-        </p>
       )}
     </section>
   );

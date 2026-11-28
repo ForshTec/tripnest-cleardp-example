@@ -5,7 +5,7 @@ import path from "path";
 // A tiny JSON-file store: enough for a demo, nothing to install or migrate.
 // Writes go through one promise chain so they never interleave (single Node process).
 
-export type User = { id: string; name: string; email: string; createdAt: string; offers: boolean };
+export type User = { id: string; name: string; email: string; createdAt: string };
 
 export type Booking = {
   id: string;

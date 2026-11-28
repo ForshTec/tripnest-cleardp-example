@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { hasConsent } from "@/lib/cleardp";
 import { update } from "@/lib/db";
 import { getUser } from "@/lib/session";
 import { getTrip } from "@/lib/trips";
@@ -15,6 +16,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Fill in all booking details." }, { status: 400 });
   }
 
+  // Server-side enforcement: hiding the field in the browser is not enough.
+  // Keep the loyalty number only if "partner_sharing" is granted right now.
+  let loyaltyNumber: string | null = b.loyaltyNumber ? String(b.loyaltyNumber).slice(0, 40) : null;
+  let loyaltyDropped = false;
+  if (loyaltyNumber && !(await hasConsent(user.id, "partner_sharing"))) {
+    loyaltyNumber = null;
+    loyaltyDropped = true;
+  }
+
   const booking = {
     id: "bk_" + randomUUID().slice(0, 8),
     userId: user.id,
@@ -23,12 +33,12 @@ export async function POST(req: Request) {
     startDate: String(b.startDate),
     dietary: String(b.dietary || ""),
     emergencyContact: String(b.emergencyContact).slice(0, 20),
-    loyaltyNumber: b.loyaltyNumber ? String(b.loyaltyNumber).slice(0, 40) : null,
+    loyaltyNumber,
     total: trip.price * travellers,
     createdAt: new Date().toISOString(),
   };
   await update((d) => {
     d.bookings.push(booking);
   });
-  return NextResponse.json({ booking }, { status: 201 });
+  return NextResponse.json({ booking, loyaltyDropped }, { status: 201 });
 }

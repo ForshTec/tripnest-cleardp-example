@@ -4,10 +4,10 @@ import { read } from "@/lib/db";
 import { getUser } from "@/lib/session";
 import { getTrip, inr } from "@/lib/trips";
 
-export default async function MyTrips({ searchParams }: { searchParams: Promise<{ booked?: string }> }) {
+export default async function MyTrips({ searchParams }: { searchParams: Promise<{ booked?: string; loyalty?: string }> }) {
   const user = await getUser();
   if (!user) redirect("/login?next=/my-trips");
-  const { booked } = await searchParams;
+  const { booked, loyalty } = await searchParams;
   const bookings = (await read()).bookings.filter((b) => b.userId === user.id).reverse();
 
   return (
@@ -16,6 +16,7 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
       {booked && (
         <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
           Booking {booked} confirmed.
+          {loyalty === "dropped" && " Your loyalty number was not saved: partner sharing is not allowed for your account."}
         </div>
       )}
       {bookings.length === 0 ? (

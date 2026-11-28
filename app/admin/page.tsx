@@ -22,11 +22,14 @@ export default async function AdminPage() {
   const card = "rounded-2xl border border-slate-200 bg-white p-5";
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold">Admin</h1>
+      <div>
+        <h1 className="text-2xl font-extrabold">Admin</h1>
+        <p className="text-sm text-slate-500">Page views come only from visitors who granted <code>analytics</code>.</p>
+      </div>
       <div className="grid gap-4 sm:grid-cols-4">
         {[
           ["Page views", d.pageviews.length],
-          ["Visitors", new Set(d.pageviews.map((p) => p.visitor)).size],
+          ["Consenting visitors", new Set(d.pageviews.map((p) => p.visitor)).size],
           ["Bookings", d.bookings.length],
           ["Revenue", inr(revenue)],
         ].map(([k, v]) => (

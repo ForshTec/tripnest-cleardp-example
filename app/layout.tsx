@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
-import Script from "next/script";
 import { ClearDPProvider } from "@/components/ClearDP";
 import { LanguageSwitch, PreferencesButton } from "@/components/PrivacyButtons";
 import { SignOut } from "@/components/SignOut";
@@ -14,6 +13,12 @@ export const metadata: Metadata = {
   title: "TripNest · Office offsites",
   description: "Book team offsites for your whole office.",
 };
+
+// The analytics tag, written INERT: type="text/plain" stops the browser running it.
+// The ClearDP SDK turns it into a real script once the visitor grants "analytics"
+// (data-cleardp-purpose), and never runs it otherwise. Raw HTML so React does
+// not re-render the node the SDK replaces.
+const analyticsTag = `<script type="text/plain" data-cleardp-purpose="analytics" data-src="/tracker.js"></script>`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
@@ -57,8 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/privacy" className="underline">Privacy</Link>
           </div>
         </footer>
-        {/* First-party page-view tracker. */}
-        <Script src="/tracker.js" strategy="afterInteractive" />
+        <div hidden dangerouslySetInnerHTML={{ __html: analyticsTag }} />
         </ClearDPProvider>
       </body>
     </html>

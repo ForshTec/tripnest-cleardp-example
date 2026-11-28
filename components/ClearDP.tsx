@@ -95,3 +95,10 @@ export function ClearDPProvider({ apiBase, propertyKey, children }: { apiBase: s
     </ConsentContext>
   );
 }
+
+/** Renders children only when the purpose is granted; otherwise the fallback. */
+export function Gate({ purpose, children, fallback }: { purpose: string; children: React.ReactNode; fallback?: React.ReactNode }) {
+  const { ready, granted } = useConsent();
+  if (!ready) return null;
+  return <>{granted(purpose) ? children : fallback}</>;
+}

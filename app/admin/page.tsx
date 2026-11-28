@@ -1,0 +1,81 @@
+import { read } from "@/lib/db";
+import { getTrip, inr } from "@/lib/trips";
+
+// The business side: traffic, bookings and the offer-email audience.
+function lastSevenDays(): string[] {
+  const now = Date.now();
+  return [...Array(7)].map((_, i) => new Date(now - (6 - i) * 864e5).toISOString().slice(0, 10));
+}
+
+export default async function AdminPage() {
+  const d = await read();
+  const days = lastSevenDays();
+  const perDay = days.map((day) => d.pageviews.filter((p) => p.at.startsWith(day)).length);
+  const max = Math.max(1, ...perDay);
+  const top = Object.entries(d.pageviews.reduce<Record<string, number>>((m, p) => ((m[p.path] = (m[p.path] || 0) + 1), m), {}))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+  const revenue = d.bookings.reduce((s, b) => s + b.total, 0);
+  const byTrip = Object.entries(d.bookings.reduce<Record<string, number>>((m, b) => ((m[b.tripId] = (m[b.tripId] || 0) + 1), m), {}));
+  const audience = d.users.filter((u) => u.offers);
+
+  const card = "rounded-2xl border border-slate-200 bg-white p-5";
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-extrabold">Admin</h1>
+      <div className="grid gap-4 sm:grid-cols-4">
+        {[
+          ["Page views", d.pageviews.length],
+          ["Visitors", new Set(d.pageviews.map((p) => p.visitor)).size],
+          ["Bookings", d.bookings.length],
+          ["Revenue", inr(revenue)],
+        ].map(([k, v]) => (
+          <div key={k} className={card}>
+            <div className="text-xs font-semibold uppercase text-slate-500">{k}</div>
+            <div className="mt-1 text-2xl font-extrabold">{v}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={card}>
+          <h2 className="font-bold">Page views, last 7 days</h2>
+          <div className="mt-4 flex h-32 items-end gap-2">
+            {perDay.map((n, i) => (
+              <div key={days[i]} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-xs text-slate-500">{n}</span>
+                <div className="w-full rounded-t bg-orange-400" style={{ height: `${(n / max) * 100}%`, minHeight: 2 }} />
+                <span className="text-[10px] text-slate-400">{days[i].slice(5)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className={card}>
+          <h2 className="font-bold">Top pages</h2>
+          <ul className="mt-3 space-y-1 text-sm">
+            {top.length ? top.map(([p, n]) => <li key={p} className="flex justify-between"><code>{p}</code><span>{n}</span></li>) : <li className="text-slate-500">No page views yet.</li>}
+          </ul>
+        </section>
+        <section className={card}>
+          <h2 className="font-bold">Bookings by trip</h2>
+          <ul className="mt-3 space-y-1 text-sm">
+            {byTrip.length ? byTrip.map(([t, n]) => <li key={t} className="flex justify-between"><span>{getTrip(t)?.title ?? t}</span><span>{n}</span></li>) : <li className="text-slate-500">No bookings yet.</li>}
+          </ul>
+        </section>
+        <section className={card}>
+          <h2 className="font-bold">Offer email audience</h2>
+          <ul className="mt-3 space-y-1 text-sm">
+            {audience.length ? audience.map((u) => <li key={u.id}>{u.name} <span className="text-slate-400">({u.email})</span></li>) : <li className="text-slate-500">Nobody has subscribed.</li>}
+          </ul>
+        </section>
+      </div>
+      <section className={card}>
+        <h2 className="font-bold">Support tickets</h2>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {d.tickets.length ? d.tickets.slice(-20).reverse().map((t) => (
+            <li key={t.id} className="py-2"><b>{t.topic}</b> <span className="text-slate-500">{t.message}</span></li>
+          )) : <li className="py-2 text-slate-500">No tickets yet.</li>}
+        </ul>
+      </section>
+    </div>
+  );
+}

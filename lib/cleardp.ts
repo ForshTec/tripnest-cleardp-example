@@ -60,3 +60,28 @@ export async function hasConsent(userId: string, purpose: string): Promise<boole
   const entry = (await getPrincipal(userId))?.state.find((s) => s.purposeKey === purpose);
   return entry?.status === "GRANTED" && !entry.stale;
 }
+
+// A consent receipt: the record behind one choice. Records are append-only and
+// hash-chained; chainOk is ClearDP's own check that this one was not altered.
+export type Artifact = {
+  id: string;
+  principalId: string;
+  purposeKey: string;
+  purposeVersion: number;
+  noticeVersionId: string;
+  action: string;
+  method: string;
+  language: string;
+  occurredAt: string;
+  seq: string;
+  prevHash: string;
+  hash: string;
+  chainOk: boolean;
+};
+
+export async function getArtifact(id: string): Promise<Artifact | null> {
+  const res = await call(`/v1/artifacts/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) await fail(res, "artifact fetch");
+  return res.json();
+}

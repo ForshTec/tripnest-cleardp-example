@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useConsent } from "./ClearDP";
 
 // Reopens the visitor's choices: withdrawing must be as easy as giving consent.
@@ -31,5 +32,32 @@ export function LanguageSwitch() {
         </button>
       ))}
     </span>
+  );
+}
+
+// Opens the ClearDP privacy portal with a one-time link from our server.
+export function PortalButton() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <div>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          const res = await fetch("/api/cleardp/portal-link", { method: "POST" });
+          if (res.ok) window.location.href = (await res.json()).url;
+          else {
+            setError("Could not open the privacy portal. Try again.");
+            setBusy(false);
+          }
+        }}
+        className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+      >
+        {busy ? "Opening…" : "Open my privacy portal"}
+      </button>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+    </div>
   );
 }
